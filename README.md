@@ -21,7 +21,7 @@ A link is emailed (in English) to the person who submitted the form.
    - **Client (bill to):** Client name ✱, Attention (ATTN), Address 1, Address 2, Address 3, Address 4, City, State / Province, Postal code, Country
    - **Work / line items:** Candidate / Role, Work order, Purchase order, Work date (Period), Line type ✱, Units, Rate ✱
    - **Other:** Tax code
-   - **Group line items by** (optional): a column letter and a heading label, e.g. `Project Number: P-1001`. Lines with no group come first, with no heading. Groups follow in sorted order: names starting with a number, then a letter, then anything else (e.g. `#12`). Names compare character by character, ignoring capitalisation and accents, so `P-10` comes before `P-2`. Lines inside a group keep their order from the file.
+   - **Group line items by** (optional): a column letter and a heading label, e.g. `Project Number: P-1001`. Lines with no group come first, with no heading. Groups follow in sorted order: names starting with a number, then a letter, then anything else (e.g. `#12`). Names compare character by character, ignoring capitalisation and accents, so `P-10` comes before `P-2`.
    - **Extra details** (optional, up to 10): a column letter and a label for each, printed as small lines under the line item, e.g. `Location: Studio A`.
    - **Labels:** when you enter a column letter, the label box is filled in with that column's header as ordinary text you can edit. **Leave a label empty to print only the value** (`Studio A`, `P-1001`). A label you've typed in or cleared is never changed automatically, even after a new upload; a preset's labels (blank ones included) are kept exactly; Clear form starts the auto-fill over.
    - **File settings:** "The first row is a header row", the date order (auto / MM/DD / DD/MM) and the number style (auto / `1,234.56` / `1 234,56`).
@@ -59,6 +59,7 @@ Portrait (Letter). Every page shows "Page X of Y" in the **top-right corner** (F
   - To the right: the company block (business name in the accent colour, address, `T. ` phone, government registration numbers).
   - Then **PRIVATE & CONFIDENTIAL** (French: **PRIVÉE & CONFIDENTIELLE**).
 - **Later pages:** a condensed header (small logo and the four invoice fields; the client name is on page 1 only).
+- **Line order:** within the no-group section and within each group, lines are sorted alphabetically by Candidate / Role (ignoring capitalisation and accents; names starting with a number first). Lines with the same name go by earliest work date; lines with no name go last. The editable spreadsheet keeps the file's row order.
 - **Body:** Candidate | Work Order | Purchase Order | Period | Type | Unit(s) | Rate | Amount (French: Candidat | Référence | Bon de commande | Période | Type | Unité(s) | Taux | Montant). The column headings repeat on every page. Group headings are tinted in the accent colour and repeat with "(continued)" / "(suite)" when a group runs onto the next page.
 - **Last page only:**
   - The **units summary** (units per line type, plus a **Total**) on the left; Subtotal, the tax line(s) and **Total (CAD)** on the right.

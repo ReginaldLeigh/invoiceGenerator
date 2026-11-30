@@ -2445,8 +2445,8 @@ function buildLines_(items, combine) {
 /**
  * Puts lines under group headings. Lines with no group value come first, with no heading
  * (value ''). The named groups follow in sorted order ({@link compareGroupValues_}).
- * Lines inside each group keep their order. With no group values at all, there is a
- * single headingless group.
+ * Inside each group (and the no-group section), lines are sorted by name
+ * ({@link compareLines_}). With no group values at all, there is a single headingless group.
  * @private
  * @param {Line[]} lines The lines.
  * @return {Group[]} The groups.
@@ -2461,7 +2461,29 @@ function groupLines_(lines) {
     byValue[ln.group].lines.push(ln);
   });
   groups.sort((a, b) => compareGroupValues_(a.value, b.value)); // stable: ties keep first-appearance order
-  return (blank.length ? [{ value: '', lines: blank }] : []).concat(groups);
+  const out = (blank.length ? [{ value: '', lines: blank }] : []).concat(groups);
+  out.forEach(g => g.lines.sort(compareLines_));
+  return out;
+}
+
+/**
+ * Order of lines inside a group: by Candidate / Role name, alphabetically (the same rules
+ * as {@link compareGroupValues_}: numbers, then letters, then anything else; ignoring
+ * capitalisation and accents). Lines with no name go last. Lines with the same name are
+ * ordered by their earliest work date, then keep their order from the file.
+ * @private
+ * @param {Line} a A line.
+ * @param {Line} b Another line.
+ * @return {number} Negative when a comes first, positive when b does, 0 when they tie.
+ */
+function compareLines_(a, b) {
+  const an = String(a.candidate || '').trim(), bn = String(b.candidate || '').trim();
+  if (!an !== !bn) return an ? -1 : 1; // no name last
+  const byName = compareGroupValues_(an, bn);
+  if (byName) return byName;
+  const first = ln => (ln.dates || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || '9999-99-99';
+  const da = first(a), db = first(b);
+  return da < db ? -1 : da > db ? 1 : 0; // stable sort: full ties keep file order
 }
 
 /**

@@ -940,8 +940,8 @@ test('groups: no group first, then numbers, letters, other; character by charact
     line('200', 'f'), line('', 'g'), line('alpha', 'h')]);
   assert.deepStrictEqual(plain(groups.map(g => g.value)), ['', '200', 'Alpha', 'alpha', 'P-10', 'P-2'],
     'ties (same name, different case) keep first-appearance order');
-  assert.deepStrictEqual(plain(groups[0].lines.map(l => l.candidate)), ['b', 'g'], 'no-group lines first, in file order');
-  assert.deepStrictEqual(plain(groups[5].lines.map(l => l.candidate)), ['a', 'd'], 'lines inside a group keep file order');
+  assert.deepStrictEqual(plain(groups[0].lines.map(l => l.candidate)), ['b', 'g'], 'no-group lines first');
+  assert.deepStrictEqual(plain(groups[5].lines.map(l => l.candidate)), ['a', 'd'], 'lines inside a group sorted by name');
   // Through a real file: totals unchanged, headings in sorted order.
   const res = parse('sample-6-long.csv', withGroup(), {});
   const inv6 = res.grouped.invoices[0];
@@ -987,6 +987,29 @@ test('units: two decimals in the body and the units summary; amounts use the exa
   const ln = gas.buildLines_(items, false)[0];
   assert.strictEqual(ln.amount, 285);
   assert.strictEqual(gas.formatUnits2_(ln.quantity), '7.13');
+});
+
+test('lines sorted by name within the no-group section and within each group', () => {
+  const ln = (candidate, group, dates) => ({ candidate: candidate, group: group, dates: dates || [] });
+  const groups = gas.groupLines_([
+    ln('Zoë Martin', ''), ln('ana silva', ''), ln('', ''), ln('Élise Roy', ''), ln('Ben Okafor', ''),
+    ln('Dev Patel', 'P-1'), ln('Ana Silva', 'P-1', ['2026-09-05']), ln('Ana Silva', 'P-1', ['2026-09-01']), ln('Chloé T', 'P-1'),
+    ln('Ana Silva', 'P-1'), ln('2nd shift crew', 'P-1'), ln('#Temp', 'P-1')]);
+  assert.deepStrictEqual(plain(groups.map(g => g.value)), ['', 'P-1']);
+  assert.deepStrictEqual(plain(groups[0].lines.map(l => l.candidate)), ['ana silva', 'Ben Okafor', 'Élise Roy', 'Zoë Martin', ''],
+    'alphabetical ignoring case and accents; no name last');
+  assert.deepStrictEqual(plain(groups[1].lines.map(l => l.candidate + (l.dates[0] ? ' ' + l.dates[0] : ''))),
+    ['2nd shift crew', 'Ana Silva 2026-09-01', 'Ana Silva 2026-09-05', 'Ana Silva', 'Chloé T', 'Dev Patel', '#Temp'],
+    'numbers, letters, other; same name by earliest date, undated last');
+  // Real file: every group's lines are in name order; totals unchanged.
+  const res = parse('sample-6-long.csv', withGroup(), {});
+  const i6 = res.grouped.invoices[0];
+  i6.groups.forEach(g => {
+    const names = g.lines.map(l => l.candidate);
+    assert.deepStrictEqual(plain(names), plain(names.slice().sort(gas.compareGroupValues_)), 'group ' + g.value);
+  });
+  const h = html(parse('sample-1-basic-en.csv', MAP, { combineEmployees: false }), 'TAL-501');
+  assert.ok(h.indexOf('Ana Silva') < h.indexOf('Ben Okafor'), 'Ana before Ben on the invoice');
 });
 
 if (process.argv.includes('--html')) {
