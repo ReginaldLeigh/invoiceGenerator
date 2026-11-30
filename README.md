@@ -21,13 +21,13 @@ A link is emailed (in English) to the person who submitted the form.
    - **Client (bill to):** Client name ✱, Attention (ATTN), Address 1, Address 2, Address 3, Address 4, City, State / Province, Postal code, Country
    - **Work / line items:** Candidate / Role, Work order, Purchase order, Work date (Period), Line type ✱, Units, Rate ✱
    - **Other:** Tax code
-   - **Group line items by** (optional): a column letter and a heading label, e.g. `Project Number: P-1001`.
+   - **Group line items by** (optional): a column letter and a heading label, e.g. `Project Number: P-1001`. Lines with no group come first, with no heading. Groups follow in sorted order: names starting with a number, then a letter, then anything else (e.g. `#12`). Names compare character by character, ignoring capitalisation and accents, so `P-10` comes before `P-2`. Lines inside a group keep their order from the file.
    - **Extra details** (optional, up to 10): a column letter and a label for each, printed as small lines under the line item, e.g. `Location: Studio A`.
    - **Labels:** when you enter a column letter, the label box is filled in with that column's header as ordinary text you can edit. **Leave a label empty to print only the value** (`Studio A`, `P-1001`). A label you've typed in or cleared is never changed automatically, even after a new upload; a preset's labels (blank ones included) are kept exactly; Clear form starts the auto-fill over.
    - **File settings:** "The first row is a header row", the date order (auto / MM/DD / DD/MM) and the number style (auto / `1,234.56` / `1 234,56`).
 4. **Output and delivery.**
    - **Language:** English or Français. Every word on the invoice follows this choice; nothing else does.
-   - **Combine each candidate's rows into one line item:** adds up the units and shows the date range (`11/03/2026 – 11/05/2026`). Rows with a different line type, rate, work order, purchase order or group stay separate.
+   - **Combine each candidate's rows into one line item:** adds up the units and shows the date range (`11/03/26 - 11/05/26`). Rows with a different line type, rate, work order, purchase order or group stay separate.
    - **PDF output:** one PDF per invoice plus a ZIP (default), or a single PDF with every invoice.
    - **Delivery:** always the signed-in Google account. There's no recipient box, and nothing is shared with anyone else.
 5. **Generate.** Files go to `My Drive / Morph - Invoice PDFs / <timestamp> - <file name> (<job id>)/`. The results page and the email link to the PDF(s), the spreadsheet, the folder, the original data file and the rebuild page. Skipped rows and notes are listed on the results page.
@@ -58,14 +58,18 @@ Portrait (Letter). Every page shows "Page X of Y" in the **top-right corner** (F
   - Under the logo: the client name (bold, accent colour), `ATTN:` line, Address 1–4, "City, ST  Postal" and Country.
   - To the right: the company block (business name in the accent colour, address, `T. ` phone, government registration numbers).
   - Then **PRIVATE & CONFIDENTIAL** (French: **PRIVÉE & CONFIDENTIELLE**).
-- **Later pages:** a condensed header (small logo, the four invoice fields, client name).
+- **Later pages:** a condensed header (small logo and the four invoice fields; the client name is on page 1 only).
 - **Body:** Candidate | Work Order | Purchase Order | Period | Type | Unit(s) | Rate | Amount (French: Candidat | Référence | Bon de commande | Période | Type | Unité(s) | Taux | Montant). The column headings repeat on every page. Group headings are tinted in the accent colour and repeat with "(continued)" / "(suite)" when a group runs onto the next page.
 - **Last page only:**
   - The **units summary** (units per line type, plus a **Total**) on the left; Subtotal, the tax line(s) and **Total (CAD)** on the right.
   - The **invoice footer**: EFT payment details and the bank address, the bank ID / transit / account, the remittance line and the disclosure. It sits **at the bottom of the last page** (`FOOTER_AT_PAGE_BOTTOM` in `Config.gs`; set it to `false` to have it follow straight after the totals instead).
 - **Spacing:** at least 24pt between the header and the body, 28pt between the body and the summary, and 30pt between the summary and the footer.
 - **Long text** (names, codes, addresses, extra details) wraps inside its column; very long words get invisible break points so they never overflow.
-- **Formats:** dates print as **MM/DD/YYYY** and numbers in English style (`$1,234.50`, `24.5`, `9.975%`) on both languages.
+- **Formats**, the same in both languages:
+  - **Header dates** (Invoice Date, Payment Due Date): **MM/DD/YYYY**.
+  - **Period** in the body: always a range in **MM/DD/YY**, even for one day: `09/01/26 - 09/01/26`. Column widths are fixed, so a range wraps onto two lines.
+  - **Units** (Unit(s) column and units summary): exactly two decimals with thousands separators, rounded half up: `24.50`, `1,250.00`. Rounding is for display; amounts use the exact value.
+  - **Money:** `$1,234.50`. **Tax rates:** up to three decimals, `9.975%`.
 
 ### Tax codes
 
@@ -281,7 +285,7 @@ Samples 1–7 and 10 are single-line database-style records sharing **one column
 - all ten samples, including identical results from layouts A, B and C;
 - English-only emails, defaults, logs for every stage, error emails (and their 10-minute limit), run metrics, and two users at once;
 - every tax code in both languages, rates and admins;
-- grouping, the units summary and the address block;
+- grouping (sorted groups), the units summary (two decimals) and the address block;
 - pagination, presets and branding fallbacks;
 - the original data copy and rebuilding with the job's own rates.
 

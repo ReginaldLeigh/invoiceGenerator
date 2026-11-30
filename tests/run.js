@@ -70,7 +70,7 @@ test('combined lines, totals, ONHST 13%, units summary without a total row', () 
   assert.deepStrictEqual(plain(a.taxes), [{ key: 'ONHST', ratePct: 13, amount: 248.43 }]);
   assert.strictEqual(a.total, 2159.43);
   assert.deepStrictEqual(plain(a.unitsSummary), [{ type: 'Regular', units: 42.5 }, { type: 'Overtime', units: 2 }]);
-  assert.strictEqual(gas.formatDateSpan_(a.lines[0].dates), '11/03/2026 – 11/05/2026');
+  assert.strictEqual(gas.formatDateSpan_(a.lines[0].dates), '11/03/26 - 11/05/26');
   assert.deepStrictEqual(plain(a.lines[0].details), [['Studio A', 'Studio B'], ['Day', 'Night']]);
   assert.deepStrictEqual(plain(a.detailLabels), ['Location', 'Shift']);
 });
@@ -98,7 +98,7 @@ test('English PDF HTML: header, columns, money, totals, footer, page number', ()
   const h = html(res, 'TAL-501');
   ['Invoice #', 'Client #', 'Invoice Date', 'Payment Due Date', 'C-1001', '11/14/2026', '12/14/2026',
    'ATTN: Accounts Payable', 'Toronto, ON &nbsp;M5V 1L9', 'PRIVATE &amp; CONFIDENTIAL',
-   'Candidate', 'Work Order', 'Purchase Order', 'Period', 'Unit(s)', '11/03/2026 – 11/05/2026',
+   'Candidate', 'Work Order', 'Purchase Order', 'Period', 'Unit(s)', '11/03/26 - 11/05/26',
    '$1,102.50', 'Units summary', 'Subtotal', 'ONHST (13%)', '$248.43', 'Total (CAD)', '$2,159.43',
    'ABC Store', 'T. 725-555-6458', 'HST/GST # 000000000 RT0001', 'QST # 0000000000 TQ0001',
    'EFT Payment', 'Bank ID:', 'Bank Transit:', 'Account #:', 'remit_info@gmail.com', 'Any required adjustments',
@@ -658,7 +658,7 @@ test('two users at once: separate folders, sheets, presets, emails, logs and met
 test('invoice: units total, page number first on every page, spacing, footer row at the bottom', () => {
   const res = parse('sample-1-basic-en.csv', MAP, { combineEmployees: true });
   const h = html(res, 'TAL-501');
-  has(h, '<tr class="total"><td>Total</td><td class="num">44.5</td></tr>');
+  has(h, '<tr class="total"><td>Total</td><td class="num">44.50</td></tr>');
   has(h, '.items{margin-top:24pt;');
   has(h, 'class="summary" style="margin-top:28pt"');
   has(h, '.footer{margin-top:30pt;');
@@ -666,7 +666,7 @@ test('invoice: units total, page number first on every page, spacing, footer row
   assert.ok(h.indexOf('<td class="page-footer">') > h.indexOf('Total (CAD)'), 'footer in its own bottom row');
   has(h, '<td class="page-content" style="height:100%">');
   const fr = html(parse('sample-2-quebec-fr.csv', MAP, { language: 'fr' }), 'FAC-2001');
-  has(fr, '<tr class="total"><td>Total</td><td class="num">32</td></tr>');
+  has(fr, '<tr class="total"><td>Total</td><td class="num">32.00</td></tr>');
   gas.T.CONFIG.FOOTER_AT_PAGE_BOTTOM = false;
   const h2 = html(res, 'TAL-501');
   hasNot(h2, 'class="page-footer"');
@@ -908,6 +908,85 @@ test('every function has a JSDoc comment with matching @param and @return tags',
   assert.deepStrictEqual(plain(d.tags.map(t => [t.tag, t.type, t.name, t.optional])),
     [['param', 'Array<{a: number}>', 'list', true], ['return', 'number', '', false], ['example', '', '', false]]);
   assert.strictEqual(d.tags[2].text, 'sum([{a: 1}]) // 1');
+});
+
+console.log('Version 3.5 — body dates, group order, condensed header, units');
+
+test('dates: one-day lines show a range; the body uses MM/DD/YY and the header MM/DD/YYYY', () => {
+  assert.strictEqual(gas.formatDateSpan_(['2026-09-01']), '09/01/26 - 09/01/26');
+  assert.strictEqual(gas.formatDateSpan_(['2026-09-30', '2026-09-01', '2026-09-15']), '09/01/26 - 09/30/26');
+  assert.strictEqual(gas.formatDateSpan_([]), '');
+  assert.strictEqual(gas.formatDateSpan_(['TBD']), 'TBD', 'text that is not a date is shown as written');
+  assert.strictEqual(gas.formatShortDate_('2026-09-01'), '09/01/26');
+  assert.strictEqual(gas.formatDate_('2026-09-01'), '09/01/2026', 'header format unchanged');
+  // Combine off: every row is its own line and shows a one-day range.
+  const res = parse('sample-1-basic-en.csv', MAP, { combineEmployees: false });
+  const h = html(res, 'TAL-501');
+  has(h, '11/03/26 - 11/03/26');
+  has(h, '11/14/2026', 'invoice date in the header keeps the four-digit year');
+  has(h, '12/14/2026');
+  hasNot(h.replace(/<table class="hdr-details"[\s\S]*?<\/table>/g, ''), '/2026', 'no four-digit years outside the header');
+  hasNot(h, '–', 'no en dash');
+  // Combined: the range spans the candidate's dates.
+  has(html(parse('sample-1-basic-en.csv', MAP, { combineEmployees: true }), 'TAL-501'), '11/03/26 - 11/05/26');
+});
+
+test('groups: no group first, then numbers, letters, other; character by character, ignoring case and accents', () => {
+  const sorted = ['Studio A', '#12', 'P-2', '200', 'P-10', '1000', '(TBD)', 'école', 'Dock', 'studio b']
+    .sort(gas.compareGroupValues_);
+  assert.deepStrictEqual(plain(sorted), ['1000', '200', 'Dock', 'école', 'P-10', 'P-2', 'Studio A', 'studio b', '#12', '(TBD)']);
+  const line = (group, candidate) => ({ group: group, candidate: candidate });
+  const groups = gas.groupLines_([line('P-2', 'a'), line('', 'b'), line('P-10', 'c'), line('P-2', 'd'), line('Alpha', 'e'),
+    line('200', 'f'), line('', 'g'), line('alpha', 'h')]);
+  assert.deepStrictEqual(plain(groups.map(g => g.value)), ['', '200', 'Alpha', 'alpha', 'P-10', 'P-2'],
+    'ties (same name, different case) keep first-appearance order');
+  assert.deepStrictEqual(plain(groups[0].lines.map(l => l.candidate)), ['b', 'g'], 'no-group lines first, in file order');
+  assert.deepStrictEqual(plain(groups[5].lines.map(l => l.candidate)), ['a', 'd'], 'lines inside a group keep file order');
+  // Through a real file: totals unchanged, headings in sorted order.
+  const res = parse('sample-6-long.csv', withGroup(), {});
+  const inv6 = res.grouped.invoices[0];
+  const values = inv6.groups.map(g => g.value).filter(Boolean);
+  assert.deepStrictEqual(plain(values), plain(values.slice().sort(gas.compareGroupValues_)));
+  const off = parse('sample-6-long.csv', MAP, {}).grouped.invoices[0];
+  assert.strictEqual(inv6.total, off.total);
+});
+
+test('condensed header (page 2+): logo and invoice details, no client name', () => {
+  const res = parse('sample-6-long.csv', withGroup(), {});
+  const inv6 = res.grouped.invoices[0];
+  const h = html(res);
+  const pages = h.split('<table class="page"').slice(1);
+  assert.ok(pages.length > 1, 'sample 6 has more than one page');
+  has(pages[0], '<div class="name">' + inv6.customerName + '</div>', 'page 1 shows the client name');
+  pages.slice(1).forEach((p, i) => {
+    hasNot(p, '<div class="name">' + inv6.customerName, 'page ' + (i + 2) + ' has no client name');
+    has(p, 'Invoice #');
+    has(p, 'Payment Due Date');
+  });
+});
+
+test('units: two decimals in the body and the units summary; amounts use the exact value; tax rates keep 3 decimals', () => {
+  assert.strictEqual(gas.formatUnits2_(24.5), '24.50');
+  assert.strictEqual(gas.formatUnits2_(8), '8.00');
+  assert.strictEqual(gas.formatUnits2_(1250), '1,250.00');
+  assert.strictEqual(gas.formatUnits2_(7.125), '7.13', 'half up');
+  assert.strictEqual(gas.formatUnits2_(1.005), '1.01', 'half up despite floating point');
+  assert.strictEqual(gas.formatUnits2_(-2.5), '-2.50');
+  assert.strictEqual(gas.formatUnits2_(0), '0.00');
+  const res = parse('sample-1-basic-en.csv', MAP, { combineEmployees: true });
+  const h = html(res, 'TAL-501');
+  has(h, '<td class="num">24.50</td>', 'Unit(s) column');
+  has(h, '<td class="num">44.50</td>', 'summary total');
+  assert.ok(!/<td class="num">\d+(\.\d)?<\/td>/.test(h.replace(/<table class="totals"[\s\S]*?<\/table>/, '')),
+    'no unit value with fewer than two decimals');
+  const qst = html(parse('sample-2-quebec-fr.csv', MAP, { language: 'fr' }), 'FAC-2001');
+  has(qst, 'TVQ (9.975%)', 'tax rate keeps three decimals');
+  // Display-only rounding: 7.125 units × $40.00 shows 7.13 but the amount stays $285.00.
+  const items = [{ candidate: 'A', workOrder: '', purchaseOrder: '', workDate: '', lineType: 'Regular', units: 7.125,
+    unitPrice: 40, amount: 285, details: [], group: '' }];
+  const ln = gas.buildLines_(items, false)[0];
+  assert.strictEqual(ln.amount, 285);
+  assert.strictEqual(gas.formatUnits2_(ln.quantity), '7.13');
 });
 
 if (process.argv.includes('--html')) {

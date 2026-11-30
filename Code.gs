@@ -2443,9 +2443,10 @@ function buildLines_(items, combine) {
 }
 
 /**
- * Puts lines under group headings, in order of first appearance. Lines with no group
- * value come first, with no heading (value ''). With no group values at all, there is
- * a single headingless group.
+ * Puts lines under group headings. Lines with no group value come first, with no heading
+ * (value ''). The named groups follow in sorted order ({@link compareGroupValues_}).
+ * Lines inside each group keep their order. With no group values at all, there is a
+ * single headingless group.
  * @private
  * @param {Line[]} lines The lines.
  * @return {Group[]} The groups.
@@ -2459,7 +2460,28 @@ function groupLines_(lines) {
     if (!byValue[ln.group]) { byValue[ln.group] = { value: ln.group, lines: [] }; groups.push(byValue[ln.group]); }
     byValue[ln.group].lines.push(ln);
   });
+  groups.sort((a, b) => compareGroupValues_(a.value, b.value)); // stable: ties keep first-appearance order
   return (blank.length ? [{ value: '', lines: blank }] : []).concat(groups);
+}
+
+/**
+ * Sort order of group values: names starting with a number, then a letter, then anything
+ * else (e.g. "#12", "(TBD)"). Within each set, names compare character by character,
+ * ignoring capitalisation and accents, so "P-10" comes before "P-2".
+ * @private
+ * @param {string} a A group value.
+ * @param {string} b Another group value.
+ * @return {number} Negative when a comes first, positive when b does, 0 when they tie.
+ * @example
+ * ['Studio A', '#12', 'P-2', '200', 'P-10', '1000'].sort(compareGroupValues_)
+ * // ['1000', '200', 'P-10', 'P-2', 'Studio A', '#12']
+ */
+function compareGroupValues_(a, b) {
+  const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const rank = s => /^[0-9]/.test(s) ? 0 : /^\p{L}/u.test(s) ? 1 : 2;
+  const x = norm(a), y = norm(b);
+  if (rank(x) !== rank(y)) return rank(x) - rank(y);
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 /**
@@ -2575,16 +2597,35 @@ function formatDate_(value) {
 }
 
 /**
- * The printed date or date range of a line.
+ * Formats a yyyy-mm-dd date as MM/DD/YY, for the invoice body (both languages).
+ * Anything else is shown as written. The header uses {@link formatDate_} (MM/DD/YYYY).
  * @private
- * @param {string[]} dates The line's work dates.
- * @return {string} e.g. "11/03/2026" or "11/03/2026 – 11/05/2026".
+ * @param {*} value The date.
+ * @return {string} The printed date.
+ * @example
+ * formatShortDate_('2026-09-01') // '09/01/26'
+ */
+function formatShortDate_(value) {
+  const s = String(value || '').trim();
+  const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/);
+  if (!m) return s;
+  return ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + '/' + m[1].slice(-2);
+}
+
+/**
+ * The printed date range of a line, in MM/DD/YY. A line with one date still shows a
+ * range ("09/01/26 - 09/01/26"). Text that isn't a date is shown as written.
+ * @private
+ * @param {string[]} dates The line's work dates (yyyy-mm-dd).
+ * @return {string} e.g. "09/01/26 - 09/30/26", or '' with no dates.
+ * @example
+ * formatDateSpan_(['2026-09-01'])               // '09/01/26 - 09/01/26'
+ * formatDateSpan_(['2026-09-30', '2026-09-01']) // '09/01/26 - 09/30/26'
  */
 function formatDateSpan_(dates) {
   const isoDates = dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   if (!isoDates.length) return dates.filter((d, i) => dates.indexOf(d) === i).join(', ');
-  const a = isoDates[0], b = isoDates[isoDates.length - 1];
-  return a === b ? formatDate_(a) : formatDate_(a) + ' – ' + formatDate_(b);
+  return formatShortDate_(isoDates[0]) + ' - ' + formatShortDate_(isoDates[isoDates.length - 1]);
 }
 
 // ---------------------------------------------------------------------------
@@ -2906,7 +2947,8 @@ function headerHtml_(inv, L, branding) {
 }
 
 /**
- * Condensed header (pages 2+): small logo, client name and invoice details.
+ * Condensed header (pages 2+): small logo and the invoice details. The client name is
+ * only in the full header on page 1.
  * @private
  * @param {Invoice} inv The invoice.
  * @param {Object} L Invoice wording ({@link I18N}).
@@ -2915,8 +2957,7 @@ function headerHtml_(inv, L, branding) {
  */
 function condensedHeaderHtml_(inv, L, branding) {
   return '<table class="hdr">' +
-    '<tr><td class="block" style="width:50%">' + logoHtml_(branding, 32) +
-      '<div class="name" style="margin-top:4pt">' + softText_(inv.customerName || '') + '</div></td>' +
+    '<tr><td class="block" style="width:50%">' + logoHtml_(branding, 32) + '</td>' +
       '<td style="width:50%">' + headerDetailsHtml_(inv, L) + '</td></tr>' +
     '</table>';
 }
@@ -2953,7 +2994,7 @@ function itemsTableHtml_(rows, inv, L) {
       '<td>' + softText_(ln.purchaseOrder) + '</td>' +
       '<td>' + softText_(formatDateSpan_(ln.dates)) + '</td>' +
       '<td>' + softText_(ln.lineType) + '</td>' +
-      '<td class="num">' + formatQty_(ln.quantity) + '</td>' +
+      '<td class="num">' + formatUnits2_(ln.quantity) + '</td>' +
       '<td class="num">' + esc_(formatMoney_(ln.unitPrice)) + '</td>' +
       '<td class="num">' + esc_(formatMoney_(ln.amount)) + '</td>' +
     '</tr>';
@@ -2973,8 +3014,8 @@ function summaryTotalsHtml_(inv, L) {
   const units = '<div class="section">' + esc_(L.summaryTitle) + '</div>' +
     '<table class="units" style="width:auto"><tr><th>' + esc_(L.summaryCols[0]) + '</th><th class="num">' +
     esc_(L.summaryCols[1]) + '</th></tr>' +
-    inv.unitsSummary.map(r => '<tr><td>' + softText_(r.type) + '</td><td class="num">' + formatQty_(r.units) + '</td></tr>').join('') +
-    '<tr class="total"><td>' + esc_(L.unitsTotal) + '</td><td class="num">' + formatQty_(totalUnits) + '</td></tr>' +
+    inv.unitsSummary.map(r => '<tr><td>' + softText_(r.type) + '</td><td class="num">' + formatUnits2_(r.units) + '</td></tr>').join('') +
+    '<tr class="total"><td>' + esc_(L.unitsTotal) + '</td><td class="num">' + formatUnits2_(totalUnits) + '</td></tr>' +
     '</table>';
   const taxRows = inv.taxes.map(t =>
     '<tr><td>' + esc_(L.taxes[t.key] + (t.ratePct == null ? '' : ' (' + formatQty_(t.ratePct) + '%)')) +
@@ -3350,7 +3391,24 @@ function formatMoney_(n) {
 }
 
 /**
- * Units and percentages, the same in both languages: thousands separators, up to 3 decimals.
+ * Units as printed on the invoice (body and units summary): exactly two decimals, rounded
+ * half up, with thousands separators. Display only: amounts use the exact value.
+ * @private
+ * @param {(number|string)} n The units.
+ * @return {string} e.g. "24.50", "8.00" or "1,250.00".
+ * @example
+ * formatUnits2_(7.125) // '7.13'
+ * formatUnits2_(1250)  // '1,250.00'
+ */
+function formatUnits2_(n) {
+  const v = Number(n) || 0;
+  const r = Math.round((Math.abs(v) + Number.EPSILON) * 100) / 100;
+  const parts = r.toFixed(2).split('.');
+  return (v < 0 && r > 0 ? '-' : '') + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + parts[1];
+}
+
+/**
+ * Percentages (tax rates), the same in both languages: thousands separators, up to 3 decimals.
  * @private
  * @param {(number|string)} n The value.
  * @return {string} e.g. "24.5", "1,250" or "9.975".
