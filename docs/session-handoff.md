@@ -27,7 +27,8 @@ A link is emailed to the signed-in user.
 - **Group line items by**: no-group lines first, then groups sorted: numbers, then letters, then other characters;
   character-by-character within each set (`P-10` before `P-2`), ignoring case and accents.
 - **Line order**: within the no-group section and within each group, lines sort by name → Type → earliest date
-  (no name last). Types: Regular (or Régulier), Overtime (or Temps supplémentaire), then the rest A–Z, then blank. The units summary uses the same Type
+  (no name last). Types: Regular (or Régulier), Overtime (or Temps supplémentaire / Temps supp), then the rest A–Z, then blank.
+  Spellings live in the REGULAR / OVERTIME lists in `compareTypes_` and can be written any way. The units summary uses the same Type
   order, with "Other" (blank) last. The editable spreadsheet keeps the file's order.
 - Extra details (up to 10) under each line; a blank label prints only the value.
 - Units summary with a Total, then Subtotal, tax lines and Total (CAD). Footer (bank details, remittance line,
@@ -58,7 +59,7 @@ users see it.
   `sendRunMetrics_` in `Config.gs`.
 - JSDoc comments on every function; code reference at `docs/api/index.html` (rebuild with `node tools/build-docs.js`).
 
-**Tests**: `node tests/run.js` passes 59/59 (Apps Script stand-ins, whole jobs end to end, documentation check).
+**Tests**: `node tests/run.js` passes 60/60 (Apps Script stand-ins, whole jobs end to end, documentation check).
 Browser checks of the form pass. Chrome renders at Letter width: no overflow, footer 0pt from the bottom of the last
 page, page-2 header 54pt, Period ranges on two lines, `999,999.99` fits the Unit(s) column.
 
@@ -97,4 +98,4 @@ Plans: `docs/plan.md`, `docs/plan-v3.1.md` … `docs/plan-v3.6.md` (also in the 
 | `tools/build-docs.js`, `jsdoc.json` | Code reference builder and standard JSDoc config |
 | `docs/api/index.html` | Code reference (also published as a private artifact page) |
 | `docs/plan*.md`, `docs/session-handoff.md` | Plans and these notes |
-| `sample-1` … `sample-10` | Sample data (sample 7 is an Excel file with hidden rows) |
+| `sample-1` … `sample-11` | Sample data (sample 7 is an Excel file with hidden rows; sample 11 checks French Type order) |

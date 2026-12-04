@@ -1108,6 +1108,29 @@ test('French: "Régulier" sorts as Regular and "Temps supplémentaire" as Overti
   });
 });
 
+test('"Temps Supp" (any capitalisation, with or without a period) sorts as Overtime; sample 11', () => {
+  ['Temps Supp', 'temps supp', 'TEMPS SUPP.', ' Temps   supp '].forEach(t =>
+    assert.strictEqual(gas.compareTypes_(t, 'Overtime'), 0, JSON.stringify(t) + ' ranks as Overtime'));
+  assert.strictEqual(gas.compareTypes_('REGULIER', 'Regular'), 0);
+  assert.ok(gas.compareTypes_('Temps Supp', 'Régulier') > 0 && gas.compareTypes_('Temps Supp', 'Déplacement') < 0);
+  // Sample 11: French, grouped, rows deliberately out of order.
+  const res = parse('sample-11-french-types.csv', withGroup('Projet'), { language: 'fr' });
+  const i = res.grouped.invoices[0];
+  assert.deepStrictEqual(plain(i.groups.map(g => g.value)), ['', 'P-1002', 'P-2001'], 'groups still sorted');
+  const show = g => plain(g.lines.map(l => l.candidate + ' | ' + l.lineType));
+  assert.deepStrictEqual(show(i.groups[1]), [
+    'André Côté | Régulier', 'André Côté | Temps Supp', 'André Côté | ',
+    'Sophie Roy | Régulier', 'Sophie Roy | Temps supplémentaire']);
+  assert.deepStrictEqual(show(i.groups[2]), [
+    'Luc Bouchard | REGULIER', 'Luc Bouchard | temps supp.', 'Luc Bouchard | Déplacement',
+    'Marie Gagnon | Régulier', 'Marie Gagnon | Temps Supp', 'Marie Gagnon | Prime']);
+  // Units summary: the Régulier spellings, then the overtime spellings, then the rest A–Z, then Autre (blank).
+  const types = i.unitsSummary.map(r => r.type);
+  assert.deepStrictEqual(plain(types.slice(0, 2)), ['Régulier', 'REGULIER']);
+  assert.deepStrictEqual(plain(types.slice(2, 5).sort()), ['Temps Supp', 'Temps supplémentaire', 'temps supp.']);
+  assert.deepStrictEqual(plain(types.slice(5)), ['Déplacement', 'Frais', 'Prime', 'Autre']);
+});
+
 if (process.argv.includes('--html')) {
   const out = path.join(__dirname, 'out');
   fs.mkdirSync(out, { recursive: true });
@@ -1119,7 +1142,8 @@ if (process.argv.includes('--html')) {
    ['6-long-en', 'sample-6-long.csv', withGroup(), {}],
    ['6-long-fr', 'sample-6-long.csv', withGroup(), { language: 'fr' }],
    ['10-long-strings', 'sample-10-long-strings.csv', withGroup(), {}],
-   ['3-blank-labels', 'sample-3-projects.csv', BLANK, { combineEmployees: true }]].forEach(([name, file, map, o]) => {
+   ['3-blank-labels', 'sample-3-projects.csv', BLANK, { combineEmployees: true }],
+   ['11-french-types', 'sample-11-french-types.csv', withGroup('Projet'), { language: 'fr' }]].forEach(([name, file, map, o]) => {
     fs.writeFileSync(path.join(out, name + '.html'), html(parse(file, map, o)));
   });
   console.log('Wrote invoice HTML to tests/out/');

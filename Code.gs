@@ -2492,8 +2492,10 @@ function compareLines_(a, b) {
 /**
  * Order of service types (Line type), for invoice lines and the units summary: Regular first,
  * then Overtime, then every other type alphabetically (as {@link compareGroupValues_}), then a
- * blank type last. Their French forms count too: "Régulier" as Regular and "Temps supplémentaire"
- * as Overtime. All are matched ignoring capitalisation, accents and extra spaces.
+ * blank type last. Their French forms count too: "Régulier" as Regular, and "Temps supplémentaire"
+ * or "Temps supp" as Overtime. Types and the list entries are matched ignoring capitalisation,
+ * accents, extra spaces and a final period (so "Temps supp." counts too). To add a spelling,
+ * add it to REGULAR or OVERTIME below, written any way.
  * @private
  * @param {string} a A line type.
  * @param {string} b Another line type.
@@ -2506,11 +2508,14 @@ function compareLines_(a, b) {
  */
 function compareTypes_(a, b) {
   const key = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  const REGULAR = ['regular', 'regulier'];                // English, and French without accents
-  const OVERTIME = ['overtime', 'temps supplementaire'];
+  const REGULAR = ['Regular', 'Régulier'];
+  const OVERTIME = ['Overtime', 'Temps supplémentaire', 'Temps supp'];
+  const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  const regular = REGULAR.map(norm), overtime = OVERTIME.map(norm); // list entries can be written any way
   const rank = s => {
-    const k = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    return REGULAR.indexOf(k) !== -1 ? 0 : OVERTIME.indexOf(k) !== -1 ? 1 : k ? 2 : 3;
+    const k = norm(s);
+    return regular.indexOf(k) !== -1 ? 0 : overtime.indexOf(k) !== -1 ? 1 : k ? 2 : 3;
   };
   const x = key(a), y = key(b);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
