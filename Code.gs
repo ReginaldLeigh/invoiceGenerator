@@ -2467,10 +2467,11 @@ function groupLines_(lines) {
 }
 
 /**
- * Order of lines inside a group: by Candidate / Role name, alphabetically (the same rules
- * as {@link compareGroupValues_}: numbers, then letters, then anything else; ignoring
- * capitalisation and accents). Lines with no name go last. Lines with the same name are
- * ordered by their earliest work date, then keep their order from the file.
+ * Order of lines inside a group: by Candidate / Role name, then Type, then earliest work date.
+ * Names sort alphabetically (the same rules as {@link compareGroupValues_}: numbers, then
+ * letters, then anything else; ignoring capitalisation and accents); lines with no name go
+ * last. Types follow {@link compareTypes_} (Regular, Overtime, then the rest A–Z). Lines
+ * that tie on all three keep their order from the file.
  * @private
  * @param {Line} a A line.
  * @param {Line} b Another line.
@@ -2481,9 +2482,31 @@ function compareLines_(a, b) {
   if (!an !== !bn) return an ? -1 : 1; // no name last
   const byName = compareGroupValues_(an, bn);
   if (byName) return byName;
+  const byType = compareTypes_(a.lineType, b.lineType);
+  if (byType) return byType;
   const first = ln => (ln.dates || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || '9999-99-99';
   const da = first(a), db = first(b);
   return da < db ? -1 : da > db ? 1 : 0; // stable sort: full ties keep file order
+}
+
+/**
+ * Order of service types (Line type), for invoice lines and the units summary: Regular first,
+ * then Overtime (both matched ignoring capitalisation and extra spaces), then every other type
+ * alphabetically (as {@link compareGroupValues_}), then a blank type last.
+ * @private
+ * @param {string} a A line type.
+ * @param {string} b Another line type.
+ * @return {number} Negative when a comes first, positive when b does, 0 when they tie.
+ * @example
+ * ['Travel', '', 'overtime', 'Bonus', 'Regular'].sort(compareTypes_)
+ * // ['Regular', 'overtime', 'Bonus', 'Travel', '']
+ */
+function compareTypes_(a, b) {
+  const key = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const rank = s => { const k = s.toLowerCase(); return k === 'regular' ? 0 : k === 'overtime' ? 1 : k ? 2 : 3; };
+  const x = key(a), y = key(b);
+  if (rank(x) !== rank(y)) return rank(x) - rank(y);
+  return rank(x) === 2 ? compareGroupValues_(x, y) : 0;
 }
 
 /**
@@ -2507,12 +2530,13 @@ function compareGroupValues_(a, b) {
 }
 
 /**
- * Units per line type for one invoice. Types match ignoring case and extra spaces;
- * a blank type is listed as "Other" / "Autre".
+ * Units per line type for one invoice, in the same Type order as the lines
+ * ({@link compareTypes_}): Regular, Overtime, the other types A–Z, then a blank type,
+ * listed as "Other" / "Autre". Types match ignoring case and extra spaces.
  * @private
  * @param {Item[]} items The invoice's items.
  * @param {Object} L Invoice wording ({@link I18N}).
- * @return {Array<{type: string, units: number}>} Units per type, in order of first appearance.
+ * @return {Array<{type: string, units: number}>} Units per type.
  */
 function unitsSummary_(items, L) {
   const out = [];
@@ -2520,11 +2544,11 @@ function unitsSummary_(items, L) {
   items.forEach(it => {
     const label = String(it.lineType || '').replace(/\s+/g, ' ').trim();
     const key = label.toLowerCase();
-    if (!byKey[key]) { byKey[key] = { type: label || L.other, units: 0 }; out.push(byKey[key]); }
+    if (!byKey[key]) { byKey[key] = { label: label, units: 0 }; out.push(byKey[key]); }
     byKey[key].units += it.units;
   });
-  out.forEach(r => { r.units = Math.round(r.units * 1000) / 1000; });
-  return out;
+  out.sort((a, b) => compareTypes_(a.label, b.label));
+  return out.map(r => ({ type: r.label || L.other, units: Math.round(r.units * 1000) / 1000 }));
 }
 
 /**

@@ -1,6 +1,6 @@
 # Session handoff: Morph - Invoice PDF Generator
 
-_Last updated: Nov 30, 2026 (version 3.5)_
+_Last updated: Dec 4, 2026 (version 3.6)_
 
 The latest code is always on GitHub: `ReginaldLeigh/invoiceGenerator`, branch `main`. A copy of these notes is in
 the claude.ai project docs (`claude/session-handoff.md`).
@@ -14,7 +14,7 @@ Drive folder under **My Drive / Morph - Invoice PDFs** with:
 - a copy of the uploaded file (`Original data - <file>`).
 A link is emailed to the signed-in user.
 
-## Where things stand: version 3.5, built and tested, not deployed
+## Where things stand: version 3.6, built and tested, not deployed
 
 **Invoice**
 - Letter portrait. Full header on page 1 (logo, invoice details, client and company blocks, PRIVATE & CONFIDENTIAL);
@@ -26,8 +26,9 @@ A link is emailed to the signed-in user.
   display only; amounts use the exact value. Tax rates keep up to three decimals (`9.975%`).
 - **Group line items by**: no-group lines first, then groups sorted: numbers, then letters, then other characters;
   character-by-character within each set (`P-10` before `P-2`), ignoring case and accents.
-- **Line order**: lines are sorted by Candidate / Role name within the no-group section and within each group
-  (same name → earliest date first; no name last). The editable spreadsheet keeps the file's order.
+- **Line order**: within the no-group section and within each group, lines sort by name → Type → earliest date
+  (no name last). Types: Regular, Overtime, then the rest A–Z, then blank. The units summary uses the same Type
+  order, with "Other" (blank) last. The editable spreadsheet keeps the file's order.
 - Extra details (up to 10) under each line; a blank label prints only the value.
 - Units summary with a Total, then Subtotal, tax lines and Total (CAD). Footer (bank details, remittance line,
   disclosure) at the bottom of the last page.
@@ -57,7 +58,7 @@ users see it.
   `sendRunMetrics_` in `Config.gs`.
 - JSDoc comments on every function; code reference at `docs/api/index.html` (rebuild with `node tools/build-docs.js`).
 
-**Tests**: `node tests/run.js` passes 55/55 (Apps Script stand-ins, whole jobs end to end, documentation check).
+**Tests**: `node tests/run.js` passes 58/58 (Apps Script stand-ins, whole jobs end to end, documentation check).
 Browser checks of the form pass. Chrome renders at Letter width: no overflow, footer 0pt from the bottom of the last
 page, page-2 header 54pt, Period ranges on two lines, `999,999.99` fits the Unit(s) column.
 
@@ -71,8 +72,9 @@ page, page-2 header 54pt, Period ranges on two lines, `999,999.99` fits the Unit
 | 3.3 | Preview of every column, editable auto-filled labels, blank labels print no label; Reload / Remove file |
 | 3.4 | English outside the invoice, Morph naming, shorter file names, JSDoc and code reference; French wording fixes |
 | 3.5 | Period always a range in MM/DD/YY, sorted groups, no client name on page 2+, units with two decimals; lines sorted by name |
+| 3.6 | Lines sorted by name → Type → date (Regular, Overtime, then A–Z); units summary in the same Type order |
 
-Plans: `docs/plan.md`, `docs/plan-v3.1.md` … `docs/plan-v3.5.md` (also in the project docs).
+Plans: `docs/plan.md`, `docs/plan-v3.1.md` … `docs/plan-v3.6.md` (also in the project docs).
 
 ## Not done yet (next steps)
 1. **Deploy** (README → Setup): New deployment → Web app, *Execute as: User accessing the web app*. The Drive and

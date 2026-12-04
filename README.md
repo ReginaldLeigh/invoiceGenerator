@@ -59,10 +59,10 @@ Portrait (Letter). Every page shows "Page X of Y" in the **top-right corner** (F
   - To the right: the company block (business name in the accent colour, address, `T. ` phone, government registration numbers).
   - Then **PRIVATE & CONFIDENTIAL** (French: **PRIVÉE & CONFIDENTIELLE**).
 - **Later pages:** a condensed header (small logo and the four invoice fields; the client name is on page 1 only).
-- **Line order:** within the no-group section and within each group, lines are sorted alphabetically by Candidate / Role (ignoring capitalisation and accents; names starting with a number first). Lines with the same name go by earliest work date; lines with no name go last. The editable spreadsheet keeps the file's row order.
+- **Line order:** within the no-group section and within each group, lines are sorted by **Candidate / Role, then Type, then earliest work date**. Names sort alphabetically (ignoring capitalisation and accents; names starting with a number first), with no-name lines last. Types go **Regular, Overtime**, then every other type alphabetically, then lines with no type. The editable spreadsheet keeps the file's row order.
 - **Body:** Candidate | Work Order | Purchase Order | Period | Type | Unit(s) | Rate | Amount (French: Candidat | Référence | Bon de commande | Période | Type | Unité(s) | Taux | Montant). The column headings repeat on every page. Group headings are tinted in the accent colour and repeat with "(continued)" / "(suite)" when a group runs onto the next page.
 - **Last page only:**
-  - The **units summary** (units per line type, plus a **Total**) on the left; Subtotal, the tax line(s) and **Total (CAD)** on the right.
+  - The **units summary** (units per line type in the same order: Regular, Overtime, the other types A–Z, then "Other"; plus a **Total**) on the left; Subtotal, the tax line(s) and **Total (CAD)** on the right.
   - The **invoice footer**: EFT payment details and the bank address, the bank ID / transit / account, the remittance line and the disclosure. It sits **at the bottom of the last page** (`FOOTER_AT_PAGE_BOTTOM` in `Config.gs`; set it to `false` to have it follow straight after the totals instead).
 - **Spacing:** at least 24pt between the header and the body, 28pt between the body and the summary, and 30pt between the summary and the footer.
 - **Long text** (names, codes, addresses, extra details) wraps inside its column; very long words get invisible break points so they never overflow.

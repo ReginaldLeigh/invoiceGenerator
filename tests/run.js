@@ -207,7 +207,7 @@ test('invalid or blank Units/Rate → 0 with notes; blank invoice number skipped
   has(notes, 'Row 6 (E-501): no line type, so it is listed as "Other"');
   assert.deepStrictEqual(plain(e.items.map(i => i.amount)), [0, 0, 0, 0, 120, 80, 40, -25]);
   assert.strictEqual(e.subtotal, 215);
-  assert.deepStrictEqual(plain(e.unitsSummary).map(r => r.type), ['Regular', 'Other', 'Adjustment']);
+  assert.deepStrictEqual(plain(e.unitsSummary).map(r => r.type), ['Regular', 'Adjustment', 'Other']);
   const h = html(res, 'E-501');
   has(h, 'next Tuesday', 'unreadable date printed as written');
   has(h, '-$25.00');
@@ -1010,6 +1010,65 @@ test('lines sorted by name within the no-group section and within each group', (
   });
   const h = html(parse('sample-1-basic-en.csv', MAP, { combineEmployees: false }), 'TAL-501');
   assert.ok(h.indexOf('Ana Silva') < h.indexOf('Ben Okafor'), 'Ana before Ben on the invoice');
+});
+
+console.log('Version 3.6 — sort by service Type');
+
+test('types: Regular, Overtime, the rest A–Z, blank last; matched ignoring case and spaces', () => {
+  const sorted = ['Travel', '', 'overtime', 'Bonus', ' REGULAR ', 'Régulier', 'OT', 'éclair', '2-hr call', 'Reg', '#misc']
+    .sort(gas.compareTypes_);
+  assert.deepStrictEqual(plain(sorted), [' REGULAR ', 'overtime', '2-hr call', 'Bonus', 'éclair', 'OT', 'Reg', 'Régulier', 'Travel', '#misc', '']);
+});
+
+test('lines: name → Type → earliest date, inside each group; groups still in their sorted order', () => {
+  const ln = (candidate, lineType, group, date) => ({ candidate: candidate, lineType: lineType, group: group, dates: date ? [date] : [] });
+  const groups = gas.groupLines_([
+    ln('Ben Okafor', 'Regular', 'P-2', '2026-09-02'), ln('Ana Silva', 'Travel', 'P-2', '2026-09-01'),
+    ln('Ana Silva', 'Overtime', 'P-2', '2026-09-03'), ln('Ana Silva', 'Regular', 'P-2', '2026-09-04'),
+    ln('Ana Silva', 'Regular', 'P-2', '2026-09-02'), ln('Ana Silva', 'Bonus', 'P-2'), ln('Ana Silva', '', 'P-2'),
+    ln('Zoë Martin', 'Overtime', '', '2026-09-01'), ln('Zoë Martin', 'regular', ''), ln('Ana Silva', 'Overtime', ''),
+    ln('Dev Patel', 'Regular', 'P-10'), ln('Chloé T', 'Overtime', 'Studio A'), ln('Chloé T', 'Regular', '#12'),
+    ln('Ana Silva', 'Regular', '1000')]);
+  assert.deepStrictEqual(plain(groups.map(g => g.value)), ['', '1000', 'P-10', 'P-2', 'Studio A', '#12'],
+    'group order unchanged: no group, numbers, letters, other; character by character');
+  const show = g => plain(g.lines.map(l => [l.candidate, l.lineType, l.dates[0] || ''].join(' | ')));
+  assert.deepStrictEqual(show(groups[0]), ['Ana Silva | Overtime | ', 'Zoë Martin | regular | ', 'Zoë Martin | Overtime | 2026-09-01']);
+  assert.deepStrictEqual(show(groups[3]), [
+    'Ana Silva | Regular | 2026-09-02', 'Ana Silva | Regular | 2026-09-04', 'Ana Silva | Overtime | 2026-09-03',
+    'Ana Silva | Bonus | ', 'Ana Silva | Travel | 2026-09-01', 'Ana Silva |  | ', 'Ben Okafor | Regular | 2026-09-02']);
+});
+
+test('real files: Type order on the invoice and in the units summary; groups still sorted; totals unchanged', () => {
+  // Sample 1 (no grouping): Ben Okafor's Regular line comes before his Overtime line.
+  const res1 = parse('sample-1-basic-en.csv', MAP, { combineEmployees: true });
+  const a = inv(res1, 'TAL-501');
+  assert.deepStrictEqual(plain(a.groups[0].lines.map(l => l.candidate + ' ' + l.lineType)),
+    ['Ana Silva Regular', 'Ben Okafor Regular', 'Ben Okafor Overtime']);
+  const h = html(res1, 'TAL-501');
+  const units = h.match(/<table class="units"[\s\S]*?<\/table>/)[0];
+  has(units, '<td>Regular</td><td class="num">42.50</td></tr><tr><td>Overtime</td><td class="num">2.00</td></tr><tr class="total">',
+    'summary: Regular, Overtime, then Total');
+  // Sample 5: Regular, then the other types A–Z, then Other (blank type).
+  assert.deepStrictEqual(plain(inv(parse('sample-5-edge-cases.csv'), 'E-501').unitsSummary.map(r => r.type)), ['Regular', 'Adjustment', 'Other']);
+  // Sample 6, grouped: groups in sorted order; in each group, name → Type → date; totals as before.
+  const res6 = parse('sample-6-long.csv', withGroup(), {});
+  const i6 = res6.grouped.invoices[0];
+  const values = i6.groups.map(g => g.value);
+  assert.strictEqual(values[0] === '' || gas.compareGroupValues_(values[0], values[1]) < 0, true);
+  assert.deepStrictEqual(plain(values.filter(Boolean)), plain(values.filter(Boolean).slice().sort(gas.compareGroupValues_)), 'groups sorted');
+  i6.groups.forEach(g => {
+    for (let k = 1; k < g.lines.length; k++) {
+      assert.ok(gas.compareLines_(g.lines[k - 1], g.lines[k]) <= 0, 'group ' + g.value + ' line ' + k + ' in order');
+    }
+  });
+  const ot = i6.groups.find(g => g.lines.some(l => l.lineType === 'Overtime'));
+  const ana = ot.lines.filter(l => l.candidate === ot.lines.find(x => x.lineType === 'Overtime').candidate);
+  assert.ok(ana.findIndex(l => l.lineType === 'Overtime') > ana.map(l => l.lineType).lastIndexOf('Regular'),
+    'Overtime after Regular for the same person');
+  assert.strictEqual(i6.total, parse('sample-6-long.csv', MAP, {}).grouped.invoices[0].total);
+  // French invoice: same order; blank type shown as "Autre", last.
+  const fr = inv(parse('sample-5-edge-cases.csv', MAP, { language: 'fr' }), 'E-501');
+  assert.deepStrictEqual(plain(fr.unitsSummary.map(r => r.type)), ['Regular', 'Adjustment', 'Autre']);
 });
 
 if (process.argv.includes('--html')) {
