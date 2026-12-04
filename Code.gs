@@ -2491,8 +2491,9 @@ function compareLines_(a, b) {
 
 /**
  * Order of service types (Line type), for invoice lines and the units summary: Regular first,
- * then Overtime (both matched ignoring capitalisation and extra spaces), then every other type
- * alphabetically (as {@link compareGroupValues_}), then a blank type last.
+ * then Overtime, then every other type alphabetically (as {@link compareGroupValues_}), then a
+ * blank type last. Their French forms count too: "Régulier" as Regular and "Temps supplémentaire"
+ * as Overtime. All are matched ignoring capitalisation, accents and extra spaces.
  * @private
  * @param {string} a A line type.
  * @param {string} b Another line type.
@@ -2500,10 +2501,17 @@ function compareLines_(a, b) {
  * @example
  * ['Travel', '', 'overtime', 'Bonus', 'Regular'].sort(compareTypes_)
  * // ['Regular', 'overtime', 'Bonus', 'Travel', '']
+ * ['Prime', 'Temps supplémentaire', 'Régulier'].sort(compareTypes_)
+ * // ['Régulier', 'Temps supplémentaire', 'Prime']
  */
 function compareTypes_(a, b) {
   const key = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  const rank = s => { const k = s.toLowerCase(); return k === 'regular' ? 0 : k === 'overtime' ? 1 : k ? 2 : 3; };
+  const REGULAR = ['regular', 'regulier'];                // English, and French without accents
+  const OVERTIME = ['overtime', 'temps supplementaire'];
+  const rank = s => {
+    const k = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return REGULAR.indexOf(k) !== -1 ? 0 : OVERTIME.indexOf(k) !== -1 ? 1 : k ? 2 : 3;
+  };
   const x = key(a), y = key(b);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
   return rank(x) === 2 ? compareGroupValues_(x, y) : 0;

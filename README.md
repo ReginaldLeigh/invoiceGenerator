@@ -59,7 +59,7 @@ Portrait (Letter). Every page shows "Page X of Y" in the **top-right corner** (F
   - To the right: the company block (business name in the accent colour, address, `T. ` phone, government registration numbers).
   - Then **PRIVATE & CONFIDENTIAL** (French: **PRIVÉE & CONFIDENTIELLE**).
 - **Later pages:** a condensed header (small logo and the four invoice fields; the client name is on page 1 only).
-- **Line order:** within the no-group section and within each group, lines are sorted by **Candidate / Role, then Type, then earliest work date**. Names sort alphabetically (ignoring capitalisation and accents; names starting with a number first), with no-name lines last. Types go **Regular, Overtime**, then every other type alphabetically, then lines with no type. The editable spreadsheet keeps the file's row order.
+- **Line order:** within the no-group section and within each group, lines are sorted by **Candidate / Role, then Type, then earliest work date**. Names sort alphabetically (ignoring capitalisation and accents; names starting with a number first), with no-name lines last. Types go **Regular, Overtime**, then every other type alphabetically, then lines with no type. The French forms **Régulier** and **Temps supplémentaire** count as Regular and Overtime (capitalisation, accents and extra spaces are ignored). The editable spreadsheet keeps the file's row order.
 - **Body:** Candidate | Work Order | Purchase Order | Period | Type | Unit(s) | Rate | Amount (French: Candidat | Référence | Bon de commande | Période | Type | Unité(s) | Taux | Montant). The column headings repeat on every page. Group headings are tinted in the accent colour and repeat with "(continued)" / "(suite)" when a group runs onto the next page.
 - **Last page only:**
   - The **units summary** (units per line type in the same order: Regular, Overtime, the other types A–Z, then "Other"; plus a **Total**) on the left; Subtotal, the tax line(s) and **Total (CAD)** on the right.
@@ -266,7 +266,7 @@ Samples 1–7 and 10 are single-line database-style records sharing **one column
 | Invoice # | Client # | Invoice date | Payment due date | Client | ATTN | Address 1–4 | City | State/Prov. | Postal code | Country | Candidate / Role | Work order | PO | Work date | Line type | Units | Rate | Tax code | *Group by* (Project Number) | *Extra detail* (Location) | *Extra detail* (Shift) |
 
 1. `sample-1-basic-en.csv`: two Ontario clients (ONHST), Regular + Overtime. Try with Combine on and off.
-2. `sample-2-quebec-fr.csv`: a French-style export (`;` separator, decimal commas, DD/MM dates) with QST clients. Choose Français.
+2. `sample-2-quebec-fr.csv`: a French-style export (`;` separator, decimal commas, DD/MM dates, line types `Régulier` and `Temps supplémentaire`) with QST clients. Choose Français.
 3. `sample-3-projects.csv`: grouped by Project Number (map W under "Group line items by"), with the same candidate in two projects and one ungrouped line.
 4. `sample-4-tax-codes.csv`: one invoice per tax code, lower-case, spaced and French spellings, a mixed-code invoice, a typo, `PST` and a blank code.
 5. `sample-5-edge-cases.csv`: units `8 hrs`, blank units, rate `n/a`, blank rate, a blank line type, an unreadable date, a blank Candidate / Role, a missing invoice number and a credit line.

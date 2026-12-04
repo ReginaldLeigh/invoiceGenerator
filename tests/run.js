@@ -1015,9 +1015,9 @@ test('lines sorted by name within the no-group section and within each group', (
 console.log('Version 3.6 — sort by service Type');
 
 test('types: Regular, Overtime, the rest A–Z, blank last; matched ignoring case and spaces', () => {
-  const sorted = ['Travel', '', 'overtime', 'Bonus', ' REGULAR ', 'Régulier', 'OT', 'éclair', '2-hr call', 'Reg', '#misc']
+  const sorted = ['Travel', '', 'overtime', 'Bonus', ' REGULAR ', 'OT', 'éclair', '2-hr call', 'Reg', '#misc']
     .sort(gas.compareTypes_);
-  assert.deepStrictEqual(plain(sorted), [' REGULAR ', 'overtime', '2-hr call', 'Bonus', 'éclair', 'OT', 'Reg', 'Régulier', 'Travel', '#misc', '']);
+  assert.deepStrictEqual(plain(sorted), [' REGULAR ', 'overtime', '2-hr call', 'Bonus', 'éclair', 'OT', 'Reg', 'Travel', '#misc', '']);
 });
 
 test('lines: name → Type → earliest date, inside each group; groups still in their sorted order', () => {
@@ -1069,6 +1069,43 @@ test('real files: Type order on the invoice and in the units summary; groups sti
   // French invoice: same order; blank type shown as "Autre", last.
   const fr = inv(parse('sample-5-edge-cases.csv', MAP, { language: 'fr' }), 'E-501');
   assert.deepStrictEqual(plain(fr.unitsSummary.map(r => r.type)), ['Regular', 'Adjustment', 'Autre']);
+});
+
+test('French: "Régulier" sorts as Regular and "Temps supplémentaire" as Overtime (accents, case and spacing ignored)', () => {
+  const sorted = ['Prime', 'Temps supplémentaire', 'Déplacement', 'Régulier', '', 'Temps régulier']
+    .sort(gas.compareTypes_);
+  assert.deepStrictEqual(plain(sorted), ['Régulier', 'Temps supplémentaire', 'Déplacement', 'Prime', 'Temps régulier', '']);
+  ['temps supplementaire', ' TEMPS   SUPPLÉMENTAIRE ', 'Temps Supplémentaire'].forEach(t =>
+    assert.strictEqual(gas.compareTypes_(t, 'Overtime'), 0, t + ' ranks as Overtime'));
+  ['regulier', ' RÉGULIER ', 'Régulier'].forEach(t => assert.strictEqual(gas.compareTypes_(t, 'Regular'), 0, t + ' ranks as Regular'));
+  assert.ok(gas.compareTypes_('Temps supplémentaires', 'Prime') > 0, 'other spellings sort alphabetically');
+  // Sample 2 (French): Régulier, then Temps supplémentaire, in the summary and for the same person.
+  const s2 = parse('sample-2-quebec-fr.csv', MAP, { language: 'fr', combineEmployees: true });
+  s2.grouped.invoices.forEach(i => {
+    const t = i.unitsSummary.map(r => r.type);
+    if (t.length > 1) assert.deepStrictEqual(plain(t), ['Régulier', 'Temps supplémentaire'], 'summary on ' + i.number);
+  });
+  assert.ok(s2.grouped.invoices.some(i => i.unitsSummary.length > 1), 'sample 2 has an invoice with both types');
+  // A French file: lines and the units summary put Temps supplémentaire right after Regular.
+  const rows = fs.readFileSync(path.join(__dirname, '..', 'sample-2-quebec-fr.csv'), 'utf8').split('\n');
+  const typeCol = rows[0].split(';').findIndex(h => /type/i.test(h));
+  const edited = rows.map((l, i) => {
+    if (i === 0 || !l) return l;
+    const c = l.split(';');
+    c[typeCol] = i % 3 === 0 ? 'Temps supplémentaire' : i % 3 === 1 ? 'Prime' : 'Régulier';
+    return c.join(';');
+  }).join('\n');
+  const file = { name: 'fr-types.csv', base64: Buffer.from(edited).toString('base64') };
+  const res = gas.parseUpload_({ file: file, mapping: MAP, options: Object.assign({}, OPTS, { language: 'fr', combineEmployees: true }) }, 't');
+  res.grouped.invoices.forEach(i => {
+    const types = i.unitsSummary.map(r => r.type);
+    const want = ['Régulier', 'Temps supplémentaire', 'Prime'].filter(t => types.indexOf(t) !== -1);
+    assert.deepStrictEqual(plain(types), want, 'summary order on ' + i.number);
+    i.groups.forEach(g => { for (let k = 1; k < g.lines.length; k++) assert.ok(gas.compareLines_(g.lines[k - 1], g.lines[k]) <= 0); });
+    const byName = {};
+    i.groups[0].lines.forEach(l => (byName[l.candidate] = byName[l.candidate] || []).push(l.lineType));
+    Object.keys(byName).forEach(n => assert.deepStrictEqual(plain(byName[n]), plain(byName[n].slice().sort(gas.compareTypes_)), n));
+  });
 });
 
 if (process.argv.includes('--html')) {
